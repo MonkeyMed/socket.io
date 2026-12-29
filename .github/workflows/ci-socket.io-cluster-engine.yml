@@ -1,6 +1,7 @@
 name: CI (@socket.io/cluster-engine)
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - '**'

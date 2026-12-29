@@ -1,0 +1,56 @@
+name: Publish (fork)
+
+on:
+  push:
+    tags:
+      # expected format: monkeymed-<revision> (example: monkeymed-1)
+      - 'monkeymed-*'
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.repository == 'MonkeyMed/socket.io'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Use Node.js 24
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: 'https://npm.pkg.github.com'
+
+      - name: Install dependencies
+        run: npm ci --registry=https://registry.npmjs.org
+
+      - name: Compile each package
+        run: |
+          npm run compile --workspaces --if-present
+          npm run build --workspace=engine.io-client --workspace=socket.io-client
+
+      - name: Create the packages
+        run: node fork/pack.mjs "${GITHUB_REF_NAME#monkeymed-}"
+
+      - name: Check the packages
+        run: node fork/smoke.mjs
+
+      - name: Publish the packages
+        run: |
+          for dir in fork/out/*/; do
+            spec=$(node -p 'const p = require("./" + process.argv[1] + "package.json"); p.name + "@" + p.version' "$dir")
+            if npm view "$spec" version >/dev/null 2>&1; then
+              echo "$spec is already published"
+            else
+              npm publish "./$dir" --ignore-scripts
+            fi
+          done
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,6 +1,7 @@
 name: CI (@socket.io/cluster-adapter)
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - '**'

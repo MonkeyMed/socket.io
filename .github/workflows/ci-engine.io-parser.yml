@@ -1,6 +1,7 @@
 name: CI (engine.io-parser)
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - '**'

@@ -1,6 +1,7 @@
 name: CI (engine.io-client)
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - '**'

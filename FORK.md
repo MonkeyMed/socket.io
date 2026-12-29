@@ -1,6 +1,6 @@
 # About this fork
 
-The `monkeymed/main` branch is [socketio/socket.io](https://github.com/socketio/socket.io) at commit `14be6b22`, plus our own changes and the open upstream pull requests listed below. The version numbers of the packages are unchanged, and nothing is published to npm.
+The `monkeymed/main` branch is [socketio/socket.io](https://github.com/socketio/socket.io) at commit `14be6b22`, plus our own changes and the open upstream pull requests listed below. Nothing is published to npm, see [Packages](#packages) for the private packages.
 
 There is one commit per change. The commits taken from upstream keep their author and have an `Upstream-PR` line, and a `Fork-Note` line if the behavior was modified.
 
@@ -123,9 +123,41 @@ Submitted upstream in [5722](https://github.com/socketio/socket.io/pull/5722) an
 - Little benefit for us, or not reviewed enough to take it: [5559](https://github.com/socketio/socket.io/pull/5559), [5630](https://github.com/socketio/socket.io/pull/5630), [5644](https://github.com/socketio/socket.io/pull/5644), [5664](https://github.com/socketio/socket.io/pull/5664), [5675](https://github.com/socketio/socket.io/pull/5675), [5692](https://github.com/socketio/socket.io/pull/5692), [5695](https://github.com/socketio/socket.io/pull/5695), [5698](https://github.com/socketio/socket.io/pull/5698)
 - Version bumps and examples: [4904](https://github.com/socketio/socket.io/pull/4904), [5573](https://github.com/socketio/socket.io/pull/5573), [5657](https://github.com/socketio/socket.io/pull/5657)
 
+## Packages
+
+The packages are published to GitHub Packages as private packages, under the `@monkeymed` scope. The first revision of `socket.io` 4.8.4 is `@monkeymed/socket.io` 4.8.401: the patch version is multiplied by 100, plus the revision of the fork.
+
+They are installed under their original name, so the imports do not change:
+
+```json
+{
+  "dependencies": {
+    "socket.io": "npm:@monkeymed/socket.io@4.8.401",
+    "socket.io-client": "npm:@monkeymed/socket.io-client@4.8.401"
+  }
+}
+```
+
+The packages `engine.io`, `engine.io-client`, `engine.io-parser`, `socket.io-parser`, `socket.io-adapter` and `component-emitter` are installed automatically. If one of them is listed in the dependencies of the application, then it needs an alias too, otherwise the original package is installed next to it.
+
+GitHub Packages needs a classic token with the `read:packages` scope, even to install. In `.npmrc` (npm and Bun):
+
+```
+@monkeymed:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=${GITHUB_PACKAGES_TOKEN}
+```
+
+To publish a new revision, push a tag (`monkeymed-2` for the second one):
+
+```
+git tag monkeymed-2 && git push fork monkeymed-2
+```
+
+The workflow `.github/workflows/publish-fork.yml` compiles the packages, checks that they work together and publishes them.
+
 ## Tests
 
-The suites of all the packages pass with Node.js 24, except the ones which need Redis, Valkey or PostgreSQL: these were only compiled. This concerns [5601](https://github.com/socketio/socket.io/pull/5601), [5637](https://github.com/socketio/socket.io/pull/5637), [5647](https://github.com/socketio/socket.io/pull/5647), [5648](https://github.com/socketio/socket.io/pull/5648) and [5689](https://github.com/socketio/socket.io/pull/5689).
+The suites of all the packages run for each push to this branch, see the [workflows](https://github.com/MonkeyMed/socket.io/actions).
 
 ## Update from upstream
 
