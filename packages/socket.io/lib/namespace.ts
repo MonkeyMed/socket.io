@@ -151,6 +151,13 @@ export class Namespace<
     Socket<ListenEvents, EmitEvents, ServerSideEvents, SocketData>
   > = new Map();
 
+  /**
+   * The number of sockets which are being created (the session may be restored asynchronously).
+   *
+   * @private
+   */
+  _pendingSockets = 0;
+
   public adapter: Adapter;
 
   /** @private */
@@ -340,9 +347,14 @@ export class Namespace<
     ) => void,
   ) {
     debug("adding socket to nsp %s", this.name);
-    const socket = await this._createSocket(client, auth);
-
-    this._preConnectSockets.set(socket.id, socket);
+    let socket: Socket<ListenEvents, EmitEvents, ServerSideEvents, SocketData>;
+    this._pendingSockets++;
+    try {
+      socket = await this._createSocket(client, auth);
+      this._preConnectSockets.set(socket.id, socket);
+    } finally {
+      this._pendingSockets--;
+    }
 
     if (
       // @ts-ignore
