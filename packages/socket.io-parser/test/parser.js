@@ -314,6 +314,18 @@ describe("socket.io-parser", () => {
     isInvalidAttachmentCount("50-");
     isInvalidAttachmentCount("5a-");
     isInvalidAttachmentCount("51.23-");
+    isInvalidAttachmentCount('5+1-["hello",{"_placeholder":true,"num":0}]');
+    isInvalidAttachmentCount('5 1-["hello",{"_placeholder":true,"num":0}]');
+    isInvalidAttachmentCount('51e0-["hello",{"_placeholder":true,"num":0}]');
+    isInvalidAttachmentCount('50x1-["hello",{"_placeholder":true,"num":0}]');
+
+    // an empty or whitespace packet is not a CONNECT packet
+    expect(() => new Decoder().add("")).to.throwException(
+      /^unknown packet type $/,
+    );
+    expect(() => new Decoder().add(" ")).to.throwException(
+      /^unknown packet type  $/,
+    );
 
     expect(() => new Decoder().add("999")).to.throwException(
       /^unknown packet type 9$/,
