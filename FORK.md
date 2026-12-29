@@ -6,12 +6,13 @@ There is one commit per change. The commits taken from upstream keep their autho
 
 ## Our own changes
 
-Submitted upstream in [5722](https://github.com/socketio/socket.io/pull/5722) and [5723](https://github.com/socketio/socket.io/pull/5723):
+Submitted upstream in [5722](https://github.com/socketio/socket.io/pull/5722), [5723](https://github.com/socketio/socket.io/pull/5723) and [5724](https://github.com/socketio/socket.io/pull/5724):
 
 - fixes of the reconnection (`open()` between two attempts, connection closed before the handshake), of packets which were sent twice with the `retries` option, and of `tryAllTransports` with `rememberUpgrade`
 - faster cleanup of buffered acks upon disconnection, faster session recovery with the in-memory adapter, faster mixed payloads with Engine.IO v3 clients
 - broadcasts do not copy big excluded rooms anymore (`io.to("a").except("b")`)
 - a client can leave and immediately join a namespace again
+- with `perMessageDeflate: { serverNoContextTakeover: true }`, a broadcast is compressed only once, and not once per client
 
 ## Upstream pull requests
 
