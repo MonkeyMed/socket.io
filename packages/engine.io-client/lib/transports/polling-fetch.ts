@@ -48,6 +48,21 @@ export class Fetch extends Polling {
 
     this.socket._cookieJar?.appendCookies(headers);
 
+    let signal: AbortSignal;
+    let timeoutTimer: NodeJS.Timeout;
+
+    if (this.opts.requestTimeout) {
+      const controller = new AbortController();
+      signal = controller.signal;
+      timeoutTimer = this.setTimeoutFn(
+        () => controller.abort(),
+        this.opts.requestTimeout,
+      );
+      if (this.opts.autoUnref) {
+        timeoutTimer.unref();
+      }
+    }
+
     return fetch(this.uri(), {
       method: isPost ? "POST" : "GET",
       body: isPost ? data : null,
@@ -55,11 +70,20 @@ export class Fetch extends Polling {
       // same behavior as XMLHttpRequest: cookies are always sent for same-origin requests, and only with
       // `withCredentials: true` for cross-origin requests
       credentials: this.opts.withCredentials ? "include" : "same-origin",
-    }).then((res) => {
-      // @ts-ignore getSetCookie() was added in Node.js v19.7.0
-      this.socket._cookieJar?.parseCookies(res.headers.getSetCookie());
+      signal,
+    }).then(
+      (res) => {
+        this.clearTimeoutFn(timeoutTimer);
 
-      return res;
-    });
+        // @ts-ignore getSetCookie() was added in Node.js v19.7.0
+        this.socket._cookieJar?.parseCookies(res.headers.getSetCookie());
+
+        return res;
+      },
+      (err) => {
+        this.clearTimeoutFn(timeoutTimer);
+        throw err;
+      },
+    );
   }
 }
