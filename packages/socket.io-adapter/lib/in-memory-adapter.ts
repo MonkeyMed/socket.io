@@ -512,13 +512,29 @@ export class SessionAwareAdapter extends Adapter {
    * The index of the last offset that was found, or -1.
    */
   private lastOffsetIndex = -1;
+  private cleanupTimer: NodeJS.Timeout | undefined;
 
   constructor(readonly nsp: any) {
     super(nsp);
     this.maxDisconnectionDuration =
       nsp.server.opts.connectionStateRecovery.maxDisconnectionDuration;
+  }
 
-    const timer = setInterval(() => {
+  override close() {
+    clearInterval(this.cleanupTimer);
+    this.cleanupTimer = undefined;
+  }
+
+  /**
+   * The timer only runs while there is something to clean up, so that it does not retain the adapter (and its
+   * namespace) once they are not used anymore. It is started again on demand, as the server can be restarted after
+   * having been closed.
+   */
+  private startCleanupTimer() {
+    if (this.cleanupTimer) {
+      return;
+    }
+    this.cleanupTimer = setInterval(() => {
       const threshold = Date.now() - this.maxDisconnectionDuration;
       this.sessions.forEach((session, sessionId) => {
         const hasExpired = session.disconnectedAt < threshold;
@@ -534,14 +550,19 @@ export class SessionAwareAdapter extends Adapter {
           break;
         }
       }
+      if (this.sessions.size === 0 && this.packets.length === 0) {
+        clearInterval(this.cleanupTimer);
+        this.cleanupTimer = undefined;
+      }
     }, 60 * 1000);
     // prevents the timer from keeping the process alive
-    timer.unref();
+    this.cleanupTimer.unref();
   }
 
   override persistSession(session: SessionToPersist) {
     (session as SessionWithTimestamp).disconnectedAt = Date.now();
     this.sessions.set(session.pid, session as SessionWithTimestamp);
+    this.startCleanupTimer();
   }
 
   override restoreSession(
@@ -600,6 +621,7 @@ export class SessionAwareAdapter extends Adapter {
         data: packet.data,
         emittedAt: Date.now(),
       });
+      this.startCleanupTimer();
     }
     super.broadcast(packet, opts);
   }
