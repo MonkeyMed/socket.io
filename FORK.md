@@ -1,6 +1,6 @@
 # About this fork
 
-The `monkeymed/main` branch is [socketio/socket.io](https://github.com/socketio/socket.io) at commit `14be6b22`, plus our own changes and the open upstream pull requests listed below. Nothing is published to npm, see [Packages](#packages) for the private packages.
+The `monkeymed/main` branch is [socketio/socket.io](https://github.com/socketio/socket.io) at commit `14be6b22`, plus our own changes and the open upstream pull requests listed below. Nothing is published to npm, the packages are on GitHub Packages (see [Packages](#packages)).
 
 There is one commit per change. The commits taken from upstream keep their author and have an `Upstream-PR` line, and a `Fork-Note` line if the behavior was modified.
 
@@ -125,7 +125,7 @@ Submitted upstream in [5722](https://github.com/socketio/socket.io/pull/5722) an
 
 ## Packages
 
-The packages are published to GitHub Packages as private packages, under the `@monkeymed` scope. The first revision of `socket.io` 4.8.4 is `@monkeymed/socket.io` 4.8.401: the patch version is multiplied by 100, plus the revision of the fork.
+The packages are published to GitHub Packages, under the `@monkeymed` scope. They are public, like this repository. The first revision of `socket.io` 4.8.4 is `@monkeymed/socket.io` 4.8.401: the patch version is multiplied by 100, plus the revision of the fork.
 
 They are installed under their original name, so the imports do not change:
 
@@ -140,7 +140,7 @@ They are installed under their original name, so the imports do not change:
 
 The packages `engine.io`, `engine.io-client`, `engine.io-parser`, `socket.io-parser`, `socket.io-adapter` and `component-emitter` are installed automatically. If one of them is listed in the dependencies of the application, then it needs an alias too, otherwise the original package is installed next to it.
 
-GitHub Packages needs a classic token with the `read:packages` scope, even to install. In `.npmrc` (npm and Bun):
+GitHub Packages needs a classic token with the `read:packages` scope to install a package, even a public one. In `.npmrc` (npm and Bun):
 
 ```
 @monkeymed:registry=https://npm.pkg.github.com
