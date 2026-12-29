@@ -1,4 +1,5 @@
 import { Adapter, SessionAwareAdapter } from "../lib";
+import { encode } from "../lib/contrib/yeast";
 import expect = require("expect.js");
 import { install, type InstalledClock } from "@sinonjs/fake-timers";
 
@@ -693,6 +694,10 @@ describe("socket.io-adapter", () => {
       const clock = install();
       try {
         const adapter = createSessionAwareAdapter(55_000);
+        // do not keep the packets longer than the sessions
+        adapter.nsp.server.engine = {
+          opts: { pingInterval: 0, pingTimeout: 0 },
+        };
 
         const offset1 = broadcastEvent(adapter, "event1");
         clock.tick(10_000);
@@ -719,7 +724,12 @@ describe("socket.io-adapter", () => {
         expect(
           (await adapter.restoreSession("def", offset2)).missedPackets,
         ).to.eql([["event3", offset3]]);
-        expect(await adapter.restoreSession("def", offset1)).to.be(null);
+        expect(
+          (await adapter.restoreSession("def", offset1)).missedPackets,
+        ).to.eql([
+          ["event2", offset2],
+          ["event3", offset3],
+        ]);
       } finally {
         clock.uninstall();
       }
@@ -858,6 +868,133 @@ describe("socket.io-adapter", () => {
         clock.tick(60_000);
         expect(storedItems()).to.eql([0, 0]);
         expect(clock.countTimers()).to.be(0);
+      });
+    });
+
+    describe("with purged packets", () => {
+      const MINUTE = 60 * 1000;
+
+      let clock;
+
+      beforeEach(() => {
+        clock = install({
+          now: Date.now(),
+          toFake: ["Date", "setInterval", "clearInterval"],
+        });
+      });
+
+      afterEach(() => {
+        clock.uninstall();
+      });
+
+      function createAdapter() {
+        return new SessionAwareAdapter({
+          server: {
+            encoder: {
+              encode(packet) {
+                return packet;
+              },
+            },
+            engine: {
+              opts: {
+                pingInterval: 25_000,
+                pingTimeout: 20_000,
+              },
+            },
+            opts: {
+              connectionStateRecovery: {
+                maxDisconnectionDuration: 2 * MINUTE,
+              },
+            },
+          },
+        });
+      }
+
+      function broadcast(adapter, event: string, rooms: string[] = []) {
+        const data = [event];
+        adapter.broadcast(
+          { nsp: "/", type: 2, data },
+          { rooms: new Set(rooms), except: new Set() },
+        );
+        return data[1]; // the offset
+      }
+
+      function persistSession(adapter) {
+        adapter.persistSession({
+          sid: "abc",
+          pid: "def",
+          data: "ghi",
+          rooms: ["r1"],
+        });
+      }
+
+      it("should restore a session whose last packet was purged", async () => {
+        const adapter = createAdapter();
+        const offset = broadcast(adapter, "hello");
+
+        clock.tick(10 * MINUTE);
+        persistSession(adapter);
+        clock.tick(MINUTE);
+
+        const session = await adapter.restoreSession("def", offset);
+
+        expect(session).to.not.be(null);
+        expect(session.sid).to.eql("abc");
+        expect(session.missedPackets).to.eql([]);
+      });
+
+      it("should restore the missed packets when the last packet was purged", async () => {
+        const adapter = createAdapter();
+        const offset = broadcast(adapter, "hello");
+        broadcast(adapter, "purged", ["r2"]);
+
+        clock.tick(10 * MINUTE);
+        broadcast(adapter, "undetected"); // the connection is dead, but the server does not know it yet
+        clock.tick(45 * 1000);
+        persistSession(adapter);
+        broadcast(adapter, "missed", ["r1"]);
+        broadcast(adapter, "other room", ["r2"]);
+        clock.tick(2 * MINUTE);
+
+        const session = await adapter.restoreSession("def", offset);
+
+        expect(session).to.not.be(null);
+        expect(session.missedPackets.map(([event]) => event)).to.eql([
+          "undetected",
+          "missed",
+        ]);
+      });
+
+      it("should not restore an expired session", async () => {
+        const adapter = createAdapter();
+        const offset = broadcast(adapter, "hello");
+
+        clock.tick(10 * MINUTE);
+        persistSession(adapter);
+        clock.tick(2 * MINUTE + 1);
+
+        expect(await adapter.restoreSession("def", offset)).to.be(null);
+      });
+
+      it("should not restore a session with an unknown offset", async () => {
+        const adapter = createAdapter();
+        const beforeCreation = encode(Date.now() - 1);
+        broadcast(adapter, "hello");
+
+        clock.tick(10 * MINUTE);
+        persistSession(adapter);
+        const notPurged = encode(Date.now());
+
+        for (const offset of [
+          "",
+          "hello",
+          "welcome",
+          "not an offset",
+          beforeCreation,
+          notPurged,
+        ]) {
+          expect(await adapter.restoreSession("def", offset)).to.be(null);
+        }
       });
     });
   });
