@@ -512,6 +512,10 @@ export class SessionAwareAdapter extends Adapter {
    * The index of the last offset that was found, or -1.
    */
   private lastOffsetIndex = -1;
+  /**
+   * The ID of the last packet that was stored.
+   */
+  private lastId?: string;
   private cleanupTimer: NodeJS.Timeout | undefined;
   private readonly createdAt = Date.now();
   /**
@@ -639,19 +643,27 @@ export class SessionAwareAdapter extends Adapter {
     // packets with acknowledgement are not stored because the acknowledgement function cannot be serialized and
     // restored on another server upon reconnection
     const withoutAcknowledgement = packet.id === undefined;
-    const notVolatile = opts.flags?.volatile === undefined;
-    if (isEventPacket && withoutAcknowledgement && notVolatile) {
-      const id = yeast();
-      // the offset is stored at the end of the data array, so the client knows the ID of the last packet it has
-      // processed (and the format is backward-compatible)
-      packet.data.push(id);
-      this.packets.push({
-        id,
-        opts,
-        data: packet.data,
-        emittedAt: Date.now(),
-      });
-      this.startCleanupTimer();
+    if (isEventPacket && withoutAcknowledgement) {
+      const isVolatile = opts.flags?.volatile !== undefined;
+      if (isVolatile) {
+        // volatile packets are not stored, but the client uses the last argument of any event as its offset
+        if (this.lastId) {
+          packet.data.push(this.lastId);
+        }
+      } else {
+        const id = yeast();
+        // the offset is stored at the end of the data array, so the client knows the ID of the last packet it has
+        // processed (and the format is backward-compatible)
+        packet.data.push(id);
+        this.packets.push({
+          id,
+          opts,
+          data: packet.data,
+          emittedAt: Date.now(),
+        });
+        this.lastId = id;
+        this.startCleanupTimer();
+      }
     }
     super.broadcast(packet, opts);
   }
