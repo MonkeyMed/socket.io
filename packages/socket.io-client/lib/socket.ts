@@ -449,6 +449,9 @@ export class Socket<
 
     const discardPacket =
       this.flags.volatile && !(isTransportWritable && isConnected);
+    // the ack handler is called once the given delay has elapsed
+    const hasTimeout =
+      (this.flags.timeout ?? this._opts.ackTimeout) !== undefined;
     // An outgoing listener may emit another event synchronously.
     this.flags = {};
 
@@ -461,6 +464,17 @@ export class Socket<
       this.packet(packet);
     } else {
       this.sendBuffer.push(packet);
+    }
+
+    if (discardPacket && packet.id !== undefined && !hasTimeout) {
+      // the server will never acknowledge a discarded packet
+      const ack = this.acks[packet.id];
+      delete this.acks[packet.id];
+
+      // note: handlers that do not accept an error as first argument are ignored here
+      if (ack.withError) {
+        ack.call(this, new Error("packet has been discarded"));
+      }
     }
 
     return this;
