@@ -11,6 +11,7 @@ import {
   eioHandshake,
   eioPoll,
   eioPush,
+  waitFor,
 } from "./support/util";
 
 describe("namespaces", () => {
@@ -680,7 +681,10 @@ describe("namespaces", () => {
     });
     socket1.on("a", successFn(done, io, socket1, socket2));
 
-    socket2.on("connect", () => {
+    Promise.all([
+      waitFor(socket1, "connect"),
+      waitFor(socket2, "connect"),
+    ]).then(() => {
       assert(socket2.id);
       io.except(socket2.id).emit("a");
     });
@@ -699,7 +703,10 @@ describe("namespaces", () => {
     });
     socket1.on("a", successFn(done, io, socket1, socket2));
 
-    socket2.on("connect", () => {
+    Promise.all([
+      waitFor(socket1, "connect"),
+      waitFor(socket2, "connect"),
+    ]).then(() => {
       assert(socket2.id);
       nsp.except(socket2.id).emit("a");
     });
@@ -725,7 +732,9 @@ describe("namespaces", () => {
       });
     });
 
-    socket2.emit("broadcast");
+    waitFor(socket1, "connect").then(() => {
+      socket2.emit("broadcast");
+    });
   });
 
   it("should emit an 'new_namespace' event", (done) => {
