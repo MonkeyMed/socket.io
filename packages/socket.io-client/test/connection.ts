@@ -636,6 +636,91 @@ describe("connection", () => {
     });
   });
 
+  it("should stop trying to reconnect (in the 'reconnect_attempt' handler)", () => {
+    return wrap((done) => {
+      const manager = new Manager("http://localhost:9823", {
+        reconnectionDelay: 10,
+      });
+
+      manager.once("reconnect_attempt", () => {
+        manager.reconnection(false);
+
+        manager.on("error", () => {
+          done(new Error("should not happen"));
+        });
+
+        setTimeout(() => {
+          manager._close();
+          done();
+        }, 100);
+      });
+    });
+  });
+
+  it("should reconnect once the reconnection is enabled again", () => {
+    return wrap((done) => {
+      const manager = new Manager(BASE_URL, {
+        reconnectionDelay: 10,
+      });
+      const socket = manager.socket("/");
+
+      socket.once("connect", () => {
+        manager.reconnection(false);
+        manager.reconnection(true);
+
+        socket.once("connect", () => success(done, socket));
+
+        manager.engine.close();
+      });
+    });
+  });
+
+  it("should connect manually after stopping the reconnection loop", () => {
+    return wrap((done) => {
+      const manager = new Manager(BASE_URL, {
+        reconnectionDelay: 10000,
+      });
+      const socket = manager.socket("/");
+
+      socket.once("connect", () => {
+        socket.once("disconnect", () => {
+          setTimeout(() => {
+            manager.reconnection(false);
+
+            socket.once("connect", () => success(done, socket));
+            socket.connect();
+          }, 0);
+        });
+
+        manager.engine.close();
+      });
+    });
+  });
+
+  it("should start a new reconnection loop after stopping the previous one", () => {
+    return wrap((done) => {
+      const manager = new Manager("http://localhost:9823", {
+        reconnectionDelay: 10,
+      });
+
+      manager.once("reconnect_attempt", () => {
+        Promise.resolve().then(() => manager.reconnection(false));
+      });
+
+      manager.once("reconnect_error", () => {
+        manager.reconnection(true);
+
+        manager.once("reconnect_attempt", (attempt) => {
+          expect(attempt).to.be(1);
+          manager._close();
+          done();
+        });
+
+        manager.open();
+      });
+    });
+  });
+
   // Ignore incorrect connection test for old IE due to no support for
   // `script.onerror` (see: http://requirejs.org/docs/api.html#ieloadfail)
   if (!global.document || hasCORS) {
